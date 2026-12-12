@@ -3,11 +3,14 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from audio import build, plan_paths
 from awc import joaat, read_bank
 from radio import describe, playlist, role_for
 from rel import link_sounds, parse_rel, read_sounds, text_table
-from storage import capture, inside, sha
+from storage import capture, identity, inside, load, save, sha
 
 
 def rel(kind, items):
@@ -105,6 +108,58 @@ class Formats(unittest.TestCase):
         self.assertEqual(p["rules"]["fallback"], "talk")
         self.assertEqual(p["rules"]["sequential"], ["talk"])
         self.assertEqual(p["rules"]["table"]["first"], [{"to": "talk", "weights": [1]}])
+
+
+class BuildCache(unittest.TestCase):
+    def test_partial_manifest_and_legacy_receipt_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source = root / "bank"
+            source.write_bytes(b"AWC1AWC2AWC3")
+            base, out = root / "base", root / "out"
+            names = ("radio/song", "radio/Song", "radio/age_of_consent")
+            records = [
+                dict(archive="radio.rpf", bank="radio.awc", offset=offset, size=4,
+                     subsong=1, candidates=[name], channels=[[1, 1000, 1000, 4]], encrypted=False)
+                for offset, name in zip((0, 4, 8), names)
+            ]
+            capture(source, records, base)
+            save(base / "index.json", {"records": records})
+            paths = plan_paths(records)
+            self.assertEqual(list(paths.values()), [
+                "radio/song__0_1.m4a", "radio/Song__4_1.m4a", "radio/age_of_consent.m4a",
+            ])
+            first, second, third = (out / paths[identity(record)] for record in records)
+            first.parent.mkdir(parents=True)
+            first.write_bytes(b"Existing audio")
+            second.write_bytes(b"Legacy audio")
+            manifest = out / "export_manifest.json"
+            save(manifest, {"items": {identity(records[0]): {
+                "relative_file": paths[identity(records[0])],
+                "bank_sha256": records[0]["sha256"], "sha256": sha(first),
+            }}})
+            receipt = second.with_suffix(".receipt.json")
+            save(receipt, {"bank_sha256": records[1]["sha256"], "sha256": sha(second)})
+            args = SimpleNamespace(base=base, output=out, jobs=2, verify=False)
+
+            def encode(record, bank, target, key, executable):
+                target.write_bytes(b"New audio")
+                return {"encoder": "ffmpeg-aac", "bitrate": 96000}
+
+            encoder = patch("audio.encode", side_effect=encode)
+            with patch("audio.decoder"), patch("audio.shutil.which"), encoder as render:
+                build(args)
+                self.assertEqual([call.args[2] for call in render.call_args_list], [third])
+                self.assertEqual(list(load(manifest)["items"]), [identity(r) for r in records])
+                self.assertFalse(list(out.rglob("*.receipt.json")))
+
+                render.reset_mock()
+                build(args)
+                render.assert_not_called()
+                second.write_bytes(b"Damaged audio")
+                build(args)
+                self.assertEqual([call.args[2] for call in render.call_args_list], [second])
+                self.assertFalse(list(out.rglob("*.receipt.json")))
 
 
 class Library(unittest.TestCase):
