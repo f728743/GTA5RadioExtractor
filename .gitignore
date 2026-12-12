@@ -7,6 +7,7 @@ data/
 *.wav
 *.m4a
 *.receipt.json
+.export-pending.json
 export_manifest.json
 rpf_radio.json
 library_report.json

@@ -7,8 +7,9 @@ import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from threading import Lock
 
-from storage import identity, inside, load, save, sha
+from storage import identity, inside, load, progress, save, sha
 
 
 CHECKPOINT_EVERY = 25
@@ -26,7 +27,9 @@ def decoder():
 
 def destination(record):
     names = record["candidates"]
-    stem = names[0].rsplit("/", 1)[-1] if len(names) == 1 else f"{record['channels'][0][0]:08x}"
+    stem = names[0].rsplit("/", 1)[-1] if len(names) == 1 else record.get("recovered_name")
+    if not stem:
+        stem = f"{record['channels'][0][0]:08x}"
     folder = Path(record["archive"]).with_suffix("")
     return (folder / f"{stem}.m4a").as_posix()
 
@@ -51,43 +54,33 @@ def encode(record, bank, target, key, executable):
     bitrate = min(96000, 4 * channels[0][2]) if len(channels) == 1 else 192000
     duration = max(samples / rate for _, samples, rate, _ in channels)
     timeout = max(120, duration)
-    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
-        tmp = Path(tmp)
-        local = tmp / "bank.awc"
-        try:
-            local.hardlink_to(bank)
-        except (AttributeError, OSError):
-            shutil.copyfile(bank, local)
-        if record["encrypted"]:
-            shutil.copyfile(key, tmp / ".awckey")
-        wav = tmp / "decoded.wav"
-        subprocess.run(
-            [executable, "-i", "-s", str(record["subsong"]), "-o", wav, local],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            timeout=timeout,
-        )
-        encoded = tmp / "audio.m4a"
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-nostdin",
-                "-v",
-                "error",
-                "-xerror",
-                "-i",
-                wav,
-                "-c:a",
-                "aac",
-                "-b:a",
-                str(bitrate),
-                encoded,
-            ],
-            check=True,
-            timeout=timeout,
-        )
-        encoded.replace(target)
+    tmp = target.parent
+    local = tmp / "bank.awc"
+    try:
+        local.hardlink_to(bank)
+    except (AttributeError, OSError):
+        shutil.copyfile(bank, local)
+    if record["encrypted"]:
+        shutil.copyfile(key, tmp / ".awckey")
+    wav = tmp / "decoded.wav"
+    subprocess.run(
+        [executable, "-i", "-s", str(record["subsong"]), "-o", wav, local],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        timeout=timeout,
+    )
+    subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", wav,
+         "-c:a", "aac", "-b:a", str(bitrate), target],
+        check=True,
+        timeout=timeout,
+    )
     return {"encoder": "ffmpeg-aac", "bitrate": bitrate}
+
+
+def matches_file(item, file):
+    digest = item.get("sha256")
+    return bool(digest and file.is_file() and sha(file) == digest)
 
 
 def build(args):
@@ -104,52 +97,102 @@ def build(args):
     if not shutil.which("ffmpeg"):
         raise ValueError("Install FFmpeg")
     banks = {}
-    for digest in sorted({r["sha256"] for r in records}):
-        bank = inside(base, "banks/" + digest + ".awc")
-        if sha(bank) != digest:
-            raise ValueError(f"Damaged extracted bank: {bank}")
-        banks[digest] = bank
+    digests = sorted({r["sha256"] for r in records})
+    with progress("Checking AWC", len(digests)) as show:
+        for count, digest in enumerate(digests, 1):
+            bank = inside(base, "banks/" + digest + ".awc")
+            if sha(bank) != digest:
+                raise ValueError(f"Damaged extracted bank: {bank}")
+            banks[digest] = bank
+            show(count)
 
     manifest_path = out / "export_manifest.json"
+    pending_path = out / ".export-pending.json"
     previous_items = load(manifest_path)["items"] if manifest_path.is_file() else {}
+    if pending_path.is_file():
+        for clip_id, item in load(pending_path)["items"].items():
+            if matches_file(item, inside(out, item["relative_file"])):
+                previous_items[clip_id] = item
+        save(manifest_path, {"items": previous_items})
+        pending_path.unlink()
     items = previous_items.copy()
+    pending_items = {}
+    publish_lock = Lock()
+
+    def update_pending():
+        if pending_items:
+            save(pending_path, {"items": pending_items})
+        else:
+            pending_path.unlink(missing_ok=True)
+
+    def checkpoint():
+        save(manifest_path, {"items": items})
+        with publish_lock:
+            for clip_id in list(pending_items):
+                if pending_items[clip_id] == items.get(clip_id):
+                    del pending_items[clip_id]
+            update_pending()
 
     def render(record):
-        relative = paths[identity(record)]
+        clip_id = identity(record)
+        relative = paths[clip_id]
         dest = inside(out, relative)
-        receipt = dest.with_suffix(".receipt.json")
         digest = record["sha256"]
-        output_hash = sha(dest) if dest.is_file() else None
-        previous = previous_items.get(identity(record), {})
-        if (
-            previous.get("relative_file") != relative
-            or previous.get("bank_sha256") != digest
-            or previous.get("sha256") != output_hash
-        ):
-            previous = load(receipt) if output_hash and receipt.is_file() else {}
-        if not output_hash or previous.get("bank_sha256") != digest or previous.get("sha256") != output_hash:
+        previous = previous_items.get(clip_id, {})
+        old = inside(out, previous["relative_file"]) if previous.get("relative_file") else None
+
+        def finish(source, cached, *, replace=False):
+            item = dict(
+                cached,
+                relative_file=relative,
+                bytes=source.stat().st_size,
+                status="exported",
+                bank=record["bank"],
+                candidates=record["candidates"],
+            )
+            if not item["bytes"]:
+                raise ValueError(f"Empty M4A: {relative}")
+            if args.verify and not item.get("decode_verified"):
+                subprocess.run(
+                    ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", source, "-f", "null", "-"],
+                    check=True,
+                )
+                item["decode_verified"] = True
+            if source != dest:
+                # Persist the hash before the complete M4A becomes visible.
+                with publish_lock:
+                    if not replace and dest.exists():
+                        raise ValueError(f"Destination already contains audio: {dest}")
+                    pending_items[clip_id] = item
+                    update_pending()
+                    source.replace(dest)
+            return item
+
+        if previous.get("bank_sha256") == digest and matches_file(previous, dest):
+            return finish(dest, previous)
+        if old is not None and old != dest and previous.get("bank_sha256") == digest and matches_file(previous, old):
             dest.parent.mkdir(parents=True, exist_ok=True)
+            return finish(old, previous)
+
+        receipt = dest.with_suffix(".receipt.json")
+        legacy = load(receipt) if dest.is_file() and receipt.is_file() else {}
+        if legacy.get("bank_sha256") == digest and matches_file(legacy, dest):
+            return finish(dest, legacy)
+        replace = bool((old == dest and previous.get("sha256")) or legacy.get("sha256"))
+        if dest.exists() and not replace:
+            raise ValueError(f"Existing M4A is missing a matching export record: {dest}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+            encoded = Path(tmp) / "audio.m4a"
             try:
-                encoding = encode(record, banks[digest], dest, key, executable)
+                encoding = encode(record, banks[digest], encoded, key, executable)
             except subprocess.TimeoutExpired as error:
                 raise ValueError(f"Audio conversion timed out: {relative} ({error.timeout:g}s)") from error
-            previous = {"bank_sha256": digest, "sha256": sha(dest), "encoding": encoding}
-        if args.verify:
-            subprocess.run(
-                ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", dest, "-f", "null", "-"],
-                check=True,
-            )
-        return dict(
-            previous,
-            relative_file=relative,
-            bytes=dest.stat().st_size,
-            status="exported",
-            bank=record["bank"],
-            candidates=record["candidates"],
-        )
+            return finish(encoded, {"bank_sha256": digest, "sha256": sha(encoded), "encoding": encoding},
+                          replace=replace)
 
     changed = 0
-    with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+    with progress("Building M4A", len(records)) as show, ThreadPoolExecutor(max_workers=args.jobs) as executor:
         pending = {executor.submit(render, record): identity(record) for record in records}
         try:
             for count, future in enumerate(as_completed(pending), 1):
@@ -159,19 +202,18 @@ def build(args):
                     items[clip_id] = item
                     changed += 1
                 if changed >= CHECKPOINT_EVERY:
-                    save(manifest_path, {"items": items})
+                    checkpoint()
                     changed = 0
-                if count % 100 == 0:
-                    print(f"{count}/{len(records)} M4A", flush=True)
+                show(count)
         except BaseException:
             for future in pending:
                 future.cancel()
             if changed:
-                save(manifest_path, {"items": items})
+                checkpoint()
             raise
 
-    ordered = {identity(record): items[identity(record)] for record in records}
-    save(manifest_path, {"items": ordered})
-    for item in ordered.values():
+    items = {identity(record): items[identity(record)] for record in records}
+    checkpoint()
+    for item in items.values():
         inside(out, item["relative_file"]).with_suffix(".receipt.json").unlink(missing_ok=True)
-    print(f"{len(ordered)} M4A → {out}")
+    print(f"{len(items)} M4A → {out}")

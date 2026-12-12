@@ -28,8 +28,7 @@ def main():
     subs = parser.add_subparsers(dest="command", required=True)
     p = subs.add_parser("extract-base", help="Save offline AWC, key, names and game metadata")
     source = ROOT.parent / "GTA5RadioSource"
-    default_game = source if (source / "GTA5.exe").is_file() else Path("/Volumes/GTAV")
-    p.add_argument("--game", type=Path, default=default_game, help="Windows installation root")
+    p.add_argument("--game", type=Path, default=source, help="Windows installation root")
     p.add_argument(
         "--source",
         type=Path,
@@ -38,7 +37,7 @@ def main():
     )
     b = subs.add_parser("build", help="Encode extracted banks to M4A")
     b.add_argument("--jobs", type=int, default=4)
-    b.add_argument("--verify", action="store_true", help="Decode every M4A with FFmpeg")
+    b.add_argument("--verify", action="store_true", help="Decode M4A not yet verified by FFmpeg")
     d = subs.add_parser("describe", help="Publish rpf_radio.json without encoding")
     c = subs.add_parser("copy", help="Install the library in an iOS Simulator")
     c.add_argument("--device")

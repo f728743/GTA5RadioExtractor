@@ -149,17 +149,47 @@ class BuildCache(unittest.TestCase):
             encoder = patch("audio.encode", side_effect=encode)
             with patch("audio.decoder"), patch("audio.shutil.which"), encoder as render:
                 build(args)
-                self.assertEqual([call.args[2] for call in render.call_args_list], [third])
+                self.assertEqual([call.args[0] for call in render.call_args_list], [records[2]])
                 self.assertEqual(list(load(manifest)["items"]), [identity(r) for r in records])
                 self.assertFalse(list(out.rglob("*.receipt.json")))
+                self.assertFalse((out / ".export-pending.json").exists())
 
                 render.reset_mock()
                 build(args)
                 render.assert_not_called()
                 second.write_bytes(b"Damaged audio")
                 build(args)
-                self.assertEqual([call.args[2] for call in render.call_args_list], [second])
+                self.assertEqual([call.args[0] for call in render.call_args_list], [records[1]])
                 self.assertFalse(list(out.rglob("*.receipt.json")))
+
+                render.reset_mock()
+                old_digest = sha(third)
+                records[2]["candidates"] = ["radio/restored_name"]
+                save(base / "index.json", {"records": records})
+                args.verify = True
+                with patch("audio.subprocess.run") as decode:
+                    build(args)
+                    self.assertEqual(decode.call_count, 3)
+                    decode.reset_mock()
+                    build(args)
+                    decode.assert_not_called()
+                renamed = third.with_name("restored_name.m4a")
+                self.assertFalse(third.exists())
+                self.assertEqual(sha(renamed), old_digest)
+                render.assert_not_called()
+
+                # The last M4A was published before its journal entry reached the manifest.
+                data = load(manifest)
+                clip_id = identity(records[2])
+                item = data["items"].pop(clip_id)
+                save(manifest, data)
+                save(out / ".export-pending.json", {"items": {clip_id: item}})
+                with patch("audio.subprocess.run") as decode:
+                    build(args)
+                    decode.assert_not_called()
+                render.assert_not_called()
+                self.assertEqual(load(manifest)["items"][clip_id], item)
+                self.assertFalse((out / ".export-pending.json").exists())
 
 
 class Library(unittest.TestCase):

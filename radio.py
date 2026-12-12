@@ -4,7 +4,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from awc import joaat
-from storage import identity, inside, load, save, sha
+from storage import identity, inside, load, progress, save, sha
 
 
 def describe(record, ref, texts=None):
@@ -170,6 +170,7 @@ def publish(args):
     import gzip
     import json
 
+    print("Loading radio metadata...", flush=True)
     base, out = args.base, args.output
     idx = load(base / "index.json")
     ref = json.loads(gzip.decompress((base / "names.json.gz").read_bytes()))
@@ -195,33 +196,35 @@ def publish(args):
         excluded_stations={},
         missing_archives=idx.get("missing", []),
     )
-    for record in idx["records"]:
-        key = identity(record)
-        item = manifest[key]
-        file = inside(out, item["relative_file"])
-        if (
-            item["bank_sha256"] != record["sha256"]
-            or file.stat().st_size != item["bytes"]
-            or sha(file) != item["sha256"]
-        ):
-            raise ValueError(f"Export differs from manifest: {file}")
-        track = describe(record, ref, idx["metadata"]["texts"])
-        track["path"] = item["relative_file"]
-        candidates = record["candidates"]
-        if len(candidates) == 1:
-            track["alias"] = candidates[0]
-            matches[candidates[0]].append(key)
-        else:
-            report["unnamed"].append(key)
-        label = " — ".join(track[k] for k in ("artist", "title") if track.get(k))
-        if len(track.get("chapters", [])) > 1:
-            label = Path(record["bank"]).stem.replace("_", " ")
-        if label:
-            track["title"] = label
-            track["guideName"] = label
-        elif track.get("alias"):
-            track["guideName"] = track["alias"].split("/")[-1]
-        tracks[key] = track
+    with progress("Checking M4A", len(idx["records"])) as show:
+        for count, record in enumerate(idx["records"], 1):
+            key = identity(record)
+            item = manifest[key]
+            file = inside(out, item["relative_file"])
+            if (
+                item["bank_sha256"] != record["sha256"]
+                or file.stat().st_size != item["bytes"]
+                or sha(file) != item["sha256"]
+            ):
+                raise ValueError(f"Export differs from manifest: {file}")
+            track = describe(record, ref, idx["metadata"]["texts"])
+            track["path"] = item["relative_file"]
+            candidates = record["candidates"]
+            if len(candidates) == 1:
+                track["alias"] = candidates[0]
+                matches[candidates[0]].append(key)
+            elif not record.get("recovered_name"):
+                report["unnamed"].append(key)
+            label = " — ".join(track[k] for k in ("artist", "title") if track.get(k))
+            if len(track.get("chapters", [])) > 1:
+                label = Path(record["bank"]).stem.replace("_", " ")
+            if label:
+                track["title"] = label
+                track["guideName"] = label
+            elif track.get("alias"):
+                track["guideName"] = track["alias"].split("/")[-1]
+            tracks[key] = track
+            show(count)
     unique = {p: ids[0] for p, ids in matches.items() if len(ids) == 1}
     report["ambiguous"] = [p for p, ids in matches.items() if len(ids) > 1]
     report["missing_names"] = sorted(set(ref["tracks"]) - set(unique))
@@ -232,6 +235,7 @@ def publish(args):
         "stations": len(programmes),
         "tracks": len(tracks),
         "named": len(unique),
+        "recovered_names": sum("recovered_name" in r for r in idx["records"]),
         "intro": sum("intro" in t for t in tracks.values()),
         "outro": sum("outro" in t for t in tracks.values()),
         "chapters": sum(len(t.get("chapters", [])) for t in tracks.values()),
