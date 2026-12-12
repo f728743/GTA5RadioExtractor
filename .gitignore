@@ -1,0 +1,17 @@
+# Local game data and generated libraries
+data/
+*.awckey
+*.[eE][xX][eE]
+*.[rR][pP][fF]
+*.[aA][wW][cC]
+*.wav
+*.m4a
+*.receipt.json
+export_manifest.json
+rpf_radio.json
+library_report.json
+
+# Python and macOS caches
+__pycache__/
+.ruff_cache/
+.DS_Store
