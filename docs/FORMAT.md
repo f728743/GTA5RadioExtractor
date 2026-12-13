@@ -65,3 +65,7 @@ Self Radio требует пользовательской музыки Windows.
 * [vgmstream r2168](https://github.com/vgmstream/vgmstream/tree/r2168) декодирует AWC. Лицензия локальной сборки находится в `bin/LICENSE-vgmstream`.
 * [Monky’s Audio Research](https://github.com/Monkeypolice188/Monkys-Audio-Research) содержит дополнительные таблицы имён и исследования DAT151 и DAT54.
 * [Формат RPFRadio.iOS](https://github.com/f728743/RPFRadio.iOS/blob/main/docs/library-format.md) описывает поля библиотеки и правила плеера.
+
+## Суточное расписание
+
+В GTA IV, V и VI каждая станция получает отдельное расписание на каждые сутки UTC. В 00:00 UTC плеер обрывает текущую запись и сразу включает первую запись нового расписания. Это правило действует для песен, разговорных выпусков, рекламных блоков и цельных миксов во всех вариантах станции.

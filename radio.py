@@ -47,7 +47,7 @@ def describe(record, ref, texts=None):
 WEIGHTS = {"music": 6, "ident": 2, "dj_banter": 1, "advert": 1, "news": 1}
 
 
-def playlist(pools, voices, ordered, primary="music"):
+def playlist(pools, voices, ordered, primary="music", separate_spots=True):
     result = {"pools": pools, "voices": voices}
     if len(pools) == 1 and not ordered:
         result["shuffle"] = primary
@@ -59,6 +59,14 @@ def playlist(pools, voices, ordered, primary="music"):
         {"to": role, "weights": [WEIGHTS["music" if role == primary else role]]}
         for role in pools
     ]
+    if separate_spots and primary == "music" and len(set(pools.get("advert", ()))) >= 2:
+        # Editorial fallback modeled on GTA VI music stations with separate spots.
+        length = min(3, len(set(pools["advert"])))
+        exit_to = "ident" if "ident" in pools else primary
+        table["advert"] = [
+            {"to": "advert", "weights": [["runLength", "advert", [1] * (length - 1) + [0]]]},
+            {"to": exit_to, "weights": [["runLength", "advert", [0] * (length - 1) + [1]]]},
+        ]
     result["rules"] = {
         "fallback": primary,
         "table": table,
@@ -160,7 +168,7 @@ def stations(meta, ref, tracks, by_path, report):
                 "name": title,
                 "kind": "radio",
                 "programmeType": kind,
-                "playlist": playlist(pools, voices, ordered, primary),
+                "playlist": playlist(pools, voices, ordered, primary, separate_spots=kind == "assembled"),
             }
         )
     return result

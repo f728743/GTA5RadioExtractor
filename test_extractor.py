@@ -100,6 +100,16 @@ class Formats(unittest.TestCase):
         for row in p["rules"]["table"].values():
             self.assertTrue(all(t["to"] in p["pools"] for t in row))
 
+    def test_music_advert_block_uses_distinct_available_spots(self):
+        for size in (2, 3, 5):
+            pools = {"music": ["song"], "advert": list(range(size)), "ident": ["id"]}
+            row = playlist(pools, {}, False)["rules"]["table"]["advert"]
+            repeat, exit_block = row
+            self.assertEqual(repeat["to"], "advert")
+            self.assertEqual(exit_block["to"], "ident")
+            self.assertEqual(repeat["weights"][0][2], [1] * (min(3, size) - 1) + [0])
+            self.assertEqual(exit_block["weights"][0][2], [0] * (min(3, size) - 1) + [1])
+
     def test_speech_and_service_lists(self):
         self.assertEqual(role_for("dlc_security_music_motomami_general", None), "dj_banter")
         self.assertEqual(role_for("radio_news_01", {"category": 3}), "news")
