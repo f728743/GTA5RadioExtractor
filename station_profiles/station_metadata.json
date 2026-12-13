@@ -1,0 +1,222 @@
+{
+  "language": "en",
+  "sources": [
+    "https://www.gtabase.com/grand-theft-auto-v/radio-stations/",
+    "https://outlawdb.com/en/gta-5/radio",
+    "https://thegta.wiki/wiki/still-slipping-los-santos/",
+    "https://thegta.wiki/wiki/blue-ark/",
+    "https://thegta.wiki/wiki/channel-x/",
+    "https://thegta.wiki/wiki/east-los-fm/",
+    "https://thegta.wiki/wiki/flylo-fm/",
+    "https://thegta.wiki/wiki/kult-fm/",
+    "https://thegta.wiki/wiki/los-santos-rock-radio/",
+    "https://thegta.wiki/wiki/los-santos-underground-radio/",
+    "https://thegta.wiki/wiki/motomami-los-santos/",
+    "https://thegta.wiki/wiki/non-stop-pop-fm/",
+    "https://thegta.wiki/wiki/radio-mirror-park/",
+    "https://thegta.wiki/wiki/rebel-radio/",
+    "https://thegta.wiki/wiki/soulwax-fm/",
+    "https://thegta.wiki/wiki/still-slipping-los-santos/",
+    "https://thegta.wiki/wiki/the-lab/",
+    "https://thegta.wiki/wiki/vinewood-boulevard-radio/",
+    "https://thegta.wiki/wiki/west-coast-classics/",
+    "https://thegta.wiki/wiki/ifruit-radio/",
+    "https://thegta.wiki/wiki/worldwide-fm/",
+    "https://thegta.wiki/wiki/music-locker-radio/"
+  ],
+  "artworkSources": {
+    "logos/": "Existing station artwork in GTA Radio Data",
+    "logos/radio_36_audioplayer.png": "https://www.gtabase.com/images/gta-5/radio-stations/media-player.png"
+  },
+  "stations": {
+    "Los Santos Rock Radio": {
+      "genre": "Classic rock, soft rock, pop rock",
+      "host": "Kenny Loggins",
+      "frequency": "102.3 FM",
+      "description": "Kenny Loggins plays classic rock for the Los Santos commute, from soft-rock harmonies to electric guitar anthems.",
+      "logo": "logos/radio_01_class_rock.png"
+    },
+    "Non-Stop Pop FM": {
+      "genre": "Pop music, electronic dance music, electro house",
+      "host": "Cara Delevingne",
+      "frequency": "100.7 FM",
+      "description": "Cara Delevingne moves between radio pop, synth hooks and dance-floor hits from several decades.",
+      "logo": "logos/radio_02_pop.png"
+    },
+    "Radio Los Santos": {
+      "genre": "Modern contemporary hip hop, trap",
+      "host": "Big Boy",
+      "frequency": "106.1 FM",
+      "description": "Big Boy follows contemporary hip-hop from Los Santos out to the wider rap scene.",
+      "logo": "logos/radio_03_hiphop_new.png"
+    },
+    "Channel X": {
+      "genre": "Punk rock, hardcore punk and grunge",
+      "host": "Keith Morris",
+      "frequency": "99.1 FM",
+      "description": "Keith Morris draws on the Southern California clubs and bands that shaped hardcore punk.",
+      "logo": "logos/radio_04_punk.png"
+    },
+    "WCTR: West Coast Talk Radio": {
+      "genre": "Public Talk Radio",
+      "host": "Dr. Ray De Angelo Harris, Fernando Martinez and Lazlow Jones",
+      "frequency": "95.6 FM",
+      "description": "Los Santos callers join Chakra Attack, The Fernando Show and Chattersphere.",
+      "logo": "logos/radio_05_talk_01.png"
+    },
+    "Rebel Radio": {
+      "genre": "Country music and rockabilly",
+      "host": "Jesco White",
+      "frequency": "101.9 FM",
+      "description": "Jesco White presents outlaw country and rockabilly on the roads through Blaine County.",
+      "logo": "logos/radio_06_country.png"
+    },
+    "Soulwax FM": {
+      "genre": "Electronic music",
+      "host": "Soulwax",
+      "frequency": "93.5 FM",
+      "description": "The Belgian duo Soulwax blends electronic records into a continuous dance mix.",
+      "logo": "logos/radio_07_dance_01.png"
+    },
+    "East Los FM": {
+      "genre": "Mexican music and Latin music",
+      "host": "DJ Camilo and Don Cheto",
+      "frequency": "106.2 FM",
+      "description": "Don Cheto and Camilo Lara mix Mexican regional music with Latin dance tracks.",
+      "logo": "logos/radio_08_mexican.png"
+    },
+    "West Coast Classics": {
+      "genre": "Golden age hip hop and gangsta rap",
+      "host": "DJ Pooh",
+      "frequency": "95.6 FM",
+      "description": "DJ Pooh revisits the West Coast rap records that helped define the sound of Los Santos.",
+      "logo": "logos/radio_09_hiphop_old.png"
+    },
+    "Blaine County Talk Radio": {
+      "genre": "Public Talk Radio",
+      "host": "Bobby June, Ron Jakowski and Duane Earl",
+      "frequency": "96.5 FM",
+      "description": "Blaine County residents call in to discuss conspiracy theories, politics and the outdoor life.",
+      "logo": "logos/radio_11_talk_02.png"
+    },
+    "Blue Ark": {
+      "genre": "Reggae, dancehall and dub",
+      "host": "Lee \"Scratch\" Perry",
+      "frequency": "107.9 FM",
+      "description": "Lee “Scratch” Perry introduces Jamaican roots reggae, dancehall and dub.",
+      "logo": "logos/radio_12_reggae.png"
+    },
+    "WorldWide FM": {
+      "genre": "Lounge, chillwave, jazz-funk and world",
+      "host": "Gilles Peterson",
+      "frequency": "90.1 FM",
+      "description": "Gilles Peterson connects jazz, soul and dance music from around the world.",
+      "logo": "logos/radio_13_jazz.png"
+    },
+    "FlyLo FM": {
+      "genre": "IDM and Midwest hip hop",
+      "host": "Flying Lotus",
+      "frequency": "87.8 FM",
+      "description": "Flying Lotus mixes experimental beats, jazz and hip-hop from Los Angeles and beyond.",
+      "logo": "logos/radio_14_dance_02.png"
+    },
+    "The Lowdown 91.1": {
+      "genre": "Classic soul, disco, gospel",
+      "host": "Pam Grier",
+      "frequency": "91.1 FM",
+      "description": "Pam Grier plays Mama G, guiding listeners through soul vocals and funk grooves.",
+      "logo": "logos/radio_15_motown.png"
+    },
+    "Radio Mirror Park": {
+      "genre": "Indie pop, synthpop, indietronica and chillwave",
+      "host": "Twin Shadow",
+      "frequency": "88.9 FM",
+      "description": "Twin Shadow spins indie pop and synthesizer-led tracks from the Mirror Park scene.",
+      "logo": "logos/radio_16_silverlake.png"
+    },
+    "Space 103.2": {
+      "genre": "Funk and R&B",
+      "host": "Bootsy Collins",
+      "frequency": "103.2 FM",
+      "description": "Bootsy Collins keeps the bass up front with funk, boogie and R&B.",
+      "logo": "logos/radio_17_funk.png"
+    },
+    "Vinewood Boulevard Radio": {
+      "genre": "Garage rock, alternative rock and noise rock",
+      "host": "Nate Williams and Stephen Pope",
+      "frequency": "98.1 FM",
+      "description": "Nate Williams and Stephen Pope of Wavves select garage rock and noisy alternative bands.",
+      "logo": "logos/radio_18_90s_rock.png"
+    },
+    "Self Radio": {
+      "genre": "User radio station",
+      "host": "Cliff Lane and Andee",
+      "frequency": null,
+      "description": "Cliff Lane and Andee introduce music from the player's own collection on PC.",
+      "logo": "logos/radio_19_user.png"
+    },
+    "The Lab": {
+      "genre": "Hip hop",
+      "host": "Oh No and The Alchemist",
+      "frequency": "94.5 FM and 106.3 FM",
+      "description": "The Alchemist and Oh No rework sounds from the game's score into songs with guest rappers and singers.",
+      "logo": "logos/radio_20_thelab.png"
+    },
+    "Blonded Los Santos 97.8 FM": {
+      "genre": "Hip hop",
+      "host": "Frank Ocean, Vegyn, Roof Access and Fed",
+      "frequency": "97.8 FM",
+      "description": "Frank Ocean and his collaborators bring the blonded RADIO format to Los Santos.",
+      "logo": "logos/radio_21_dlc_xm17.png"
+    },
+    "Los Santos Underground Radio": {
+      "genre": "House and techno music",
+      "host": "Donna Frank",
+      "frequency": "77.7 FM",
+      "description": "The city's nightclub residents take turns behind the decks with extended house and techno sets.",
+      "logo": "logos/radio_22_dlc_battle_mix1_radio.png"
+    },
+    "iFruit Radio": {
+      "genre": "Modern Hip-Hop, UK Rap and Afro-Fusion",
+      "host": "Danny Brown and Skepta (guest)",
+      "frequency": "98.6 FM (since 2021), 98.7 FM (2019–2021)",
+      "description": "Danny Brown and guest Skepta introduce rap, grime and music from the UK underground.",
+      "logo": "logos/radio_23_dlc_xm19_radio.png"
+    },
+    "Still Slipping Los Santos": {
+      "genre": "Electronic, house and techno",
+      "host": "Joy Orbison",
+      "frequency": "103.7 FM",
+      "description": "Joy Orbison runs a pirate broadcast from Mirror Park, mixing UK club records and experimental electronics.",
+      "logo": "logos/radio_27_dlc_prhei4.png"
+    },
+    "Kult FM": {
+      "genre": "Alternative rock",
+      "host": "Julian Casablancas",
+      "frequency": "99.1 FM",
+      "description": "Julian Casablancas draws connections between post-punk, underground rock and experimental pop.",
+      "logo": "logos/radio_34_dlc_hei4_kult.png"
+    },
+    "The Music Locker": {
+      "genre": "House, disco and techno music",
+      "host": "Moodymann, Keinemusik and Palms Trax",
+      "frequency": "77.3 FM",
+      "description": "The club beneath the Diamond Casino broadcasts sets by Moodymann, Keinemusik and Palms Trax.",
+      "logo": "logos/radio_35_dlc_hei4_mlr.png"
+    },
+    "Media Player": {
+      "genre": "Various",
+      "host": null,
+      "frequency": null,
+      "description": "The player selects a collected media stick to hear its recorded mix.",
+      "logo": "logos/radio_36_audioplayer.png"
+    },
+    "MOTOMAMI Los Santos": {
+      "genre": "Latin",
+      "host": "ROSALÍA and Arca",
+      "frequency": "105.3 FM",
+      "description": "ROSALÍA and Arca move between reggaeton, experimental pop and electronic music.",
+      "logo": "logos/radio_37_motomami.png"
+    }
+  }
+}

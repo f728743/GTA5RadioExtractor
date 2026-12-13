@@ -3,6 +3,7 @@
 from collections import defaultdict
 from pathlib import Path
 
+from station_metadata import add_station_metadata
 from awc import joaat
 from modes import selections
 from storage import identity, inside, load, progress, save, sha
@@ -289,6 +290,7 @@ def publish(args):
         "outro": sum("outro" in t for t in tracks.values()),
         "chapters": sum(len(t.get("chapters", [])) for t in tracks.values()),
     }
+    add_station_metadata(programmes, out)
     save(out / "library_report.json", report)
     save(
         out / "rpf_radio.json",
