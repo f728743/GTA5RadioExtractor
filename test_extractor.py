@@ -110,6 +110,18 @@ class Formats(unittest.TestCase):
             self.assertEqual(repeat["weights"][0][2], [1] * (min(3, size) - 1) + [0])
             self.assertEqual(exit_block["weights"][0][2], [0] * (min(3, size) - 1) + [1])
 
+    def test_takeover_has_its_own_music_and_station_ids(self):
+        from modes import selections
+        groups = {
+            "dlc_heist3_heist3_radio_music_ord": ("music", ["a"]),
+            "dlc_heist3_heist3_radio_idents": ("ident", ["id"]),
+            "dlc_heist3_heist3_radio_takeover_musi_ord": ("music", ["b"]),
+            "dlc_heist3_heist3_radio_takeover_idents": ("ident", ["uk_id"]),
+        }
+        ordered, modes = selections("radio_23_dlc_xm19_radio", groups, "music")
+        self.assertTrue(ordered)
+        self.assertEqual(list(dict(modes).values()), [list(groups)[:2], list(groups)[2:]])
+
     def test_speech_and_service_lists(self):
         self.assertEqual(role_for("dlc_security_music_motomami_general", None), "dj_banter")
         self.assertEqual(role_for("radio_news_01", {"category": 3}), "news")
@@ -216,9 +228,9 @@ class Library(unittest.TestCase):
             self.assertTrue(inside(folder, track["path"]).is_file())
             self.assertGreater(track["duration"], 0)
         for station in library["stations"]:
-            p = station["playlist"]
-            primary = p.get("shuffle") or p["rules"]["fallback"]
-            self.assertIn(primary, ("music", "talk"))
-            self.assertTrue(p["pools"][primary])
-            for ids in [*p["pools"].values(), *p.get("voices", {}).values()]:
-                self.assertTrue(set(ids) <= tracks.keys())
+            for p in [station["playlist"], *station.get("options", {}).values()]:
+                primary = p.get("shuffle") or p["rules"]["fallback"]
+                self.assertIn(primary, ("music", "talk"))
+                self.assertTrue(p["pools"][primary])
+                for ids in [*p["pools"].values(), *p.get("voices", {}).values()]:
+                    self.assertTrue(set(ids) <= tracks.keys())

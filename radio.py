@@ -4,6 +4,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from awc import joaat
+from modes import selections
 from storage import identity, inside, load, progress, save, sha
 
 
@@ -67,10 +68,17 @@ def playlist(pools, voices, ordered, primary="music", separate_spots=True):
             {"to": "advert", "weights": [["runLength", "advert", [1] * (length - 1) + [0]]]},
             {"to": exit_to, "weights": [["runLength", "advert", [0] * (length - 1) + [1]]]},
         ]
+    history = {primary: 1}
+    if "advert" in pools and separate_spots and primary == "music":
+        history["advert"] = min(2, len(set(pools["advert"])) - 1)
+    for edge in table[primary]:
+        if edge["to"] == "news":
+            # Editorial spacing between news bulletins; times are seconds from the previous end.
+            edge["weights"].append(["secondsSince", "news", [[0, 0], [3599, 0], [3600, 1]]])
     result["rules"] = {
         "fallback": primary,
         "table": table,
-        "history": {primary: 1},
+        "history": history,
         "sequential": [primary] if ordered else [],
     }
     return result
@@ -107,70 +115,103 @@ def stations(meta, ref, tracks, by_path, report):
     list_names = {str(joaat(name)): name for name in ref["lists"]}
     news_groups = {str(joaat(name)): name for name in ("radio_news_01", "radio_news_02")}
     list_names.update(news_groups)
-    for title, known in ref["stations"].items():
+    for title in ref["stations"]:
         station_id = labels[title]
         if station_id == "radio_19_user":
             report["excluded_stations"][title] = "requires_user_music"
             continue
         is_talk = "_talk_" in station_id
         primary = "talk" if is_talk else "music"
-        groups = {str(h): list_names.get(str(h), str(h)) for h in settings[station_id]}
-        # A station can have multiple DLC overrides. Include their named groups once.
-        for name in known:
-            if name == "radio_news" and news_groups.keys() <= meta["lists"].keys():
-                groups.update(news_groups)
+        # Select list IDs from the station record. A name dictionary labels a
+        # hash or resolves a sound; it cannot attach another station's pool.
+        groups = {}
+        linked = dict.fromkeys(settings[station_id])
+        for h in linked:
+            group = meta["lists"].get(str(h))
+            if not group:
                 continue
-            key = str(int(name[5:], 16) if name.lower().startswith("hash_") else joaat(name))
-            groups[key] = name
-        pools = defaultdict(list)
-        voices = defaultdict(list)
-        for key, name in groups.items():
-            group = meta["lists"].get(key)
+            name = list_names.get(str(h), f"hash_{h:08x}")
             role = role_for(name, group)
-            if not role:
-                continue
-            if role == "music":
-                role = primary
-            if group:
-                report["rel_lists"].append([title, name])
-                for sound in group["sounds"]:
-                    clip = meta["sound_links"].get(str(sound))
-                    if clip:
-                        pools[role].append(clip)
-                        report["direct_links"] += 1
-                        continue
-                    path = ref["sounds"].get(str(sound))
-                    if path in by_path:
-                        pools[role].append(by_path[path])
-                        report["dictionary_links"] += 1
-                    else:
+            if role:
+                groups[name] = (primary if role == "music" else role, group)
+
+        # Global news lists have no direct station reference. Require actual
+        # station-specific TO_NEWS audio as evidence for opting into bulletins.
+        cue = station_id + "_to_news"
+        if any(path in by_path for path in ref["lists"].get(cue, [])):
+            for key, name in news_groups.items():
+                if key in meta["lists"]:
+                    groups[name] = ("news", meta["lists"][key])
+
+        resolved = {}
+        for name, (role, group) in groups.items():
+            report["rel_lists"].append([title, name])
+            ids = []
+            for sound in group["sounds"]:
+                key = str(sound)
+                clip = meta["sound_links"].get(key)
+                if clip in tracks:
+                    report["direct_links"] += 1
+                else:
+                    clip = by_path.get(ref["sounds"].get(key))
+                    if clip is None:
                         report["unresolved_sounds"].append([title, name, f"{sound:08x}"])
-            else:
-                report["reference_lists"].append([title, name])
-                pools[role].extend(by_path[p] for p in ref["lists"].get(name, []) if p in by_path)
-        pools = {k: list(dict.fromkeys(v)) for k, v in pools.items() if v}
-        if not pools.get(primary):
+                        continue
+                    report["dictionary_links"] += 1
+                ids.append(clip)
+            if ids:
+                resolved[name] = (role, ids)
+
+        # Standalone GENERAL speech lives in station-specific AWC banks.
+        # The dictionary supplies wave names; keep only locally resolved IDs.
+        for name in ref["stations"][title]:
+            if name.endswith("_general") and name not in resolved:
+                ids = [by_path[path] for path in ref["lists"].get(name, []) if path in by_path]
+                if ids:
+                    resolved[name] = ("dj_banter", ids)
+                    report["reference_lists"].append([title, name])
+
+        ordered, modes = selections(station_id, resolved, primary)
+        programmes = {}
+        for label, names in modes:
+            pools = defaultdict(list)
+            for name in names:
+                if name in resolved:
+                    role, ids = resolved[name]
+                    pools[role].extend(ids)
+            pools = {role: list(dict.fromkeys(ids)) for role, ids in pools.items()}
+            if primary not in pools:
+                continue
+            voices = {}
+            for song in pools.get("music", []):
+                alias = tracks[song].get("alias")
+                if alias and "intro" in tracks[song]:
+                    start, end = tracks[song]["intro"]
+                    intros = [by_path[p] for p in ref["intros"].get(alias, [])
+                              if p in by_path and tracks[by_path[p]]["duration"] <= end - start]
+                    if intros:
+                        voices["intro:" + alias] = intros
+            for role, suffix in (("advert", "_to_ad"), ("news", "_to_news")):
+                if role in pools and "music" in pools:
+                    cues = [by_path[p] for p in ref["lists"].get(station_id + suffix, []) if p in by_path]
+                    if cues:
+                        voices["before:" + role] = cues
+            programme = playlist(pools, voices, ordered, primary, separate_spots=not ordered)
+            if programme not in programmes.values():
+                programmes[label] = programme
+        if not programmes:
             report["empty_stations"].append(title)
             continue
-        music = pools.get("music", [])
-        for song in music:
-            alias = tracks[song].get("alias")
-            if alias and "intro" in tracks[song]:
-                clips = [by_path[p] for p in ref["intros"].get(alias, []) if p in by_path]
-                if clips:
-                    voices["intro:" + alias] = clips
-        ordered = is_talk or any("_ord" in name for name in known)
+        label = next(iter(programmes))
+        main = programmes.pop(label)
         kind = "ordered" if ordered else "assembled"
+        music = main["pools"].get("music", [])
         if len(music) == 1 and tracks[music[0]].get("chapters"):
             kind = "loopedMix"
-        result.append(
-            {
-                "name": title,
-                "kind": "radio",
-                "programmeType": kind,
-                "playlist": playlist(pools, voices, ordered, primary, separate_spots=kind == "assembled"),
-            }
-        )
+        station = dict(name=title, kind="radio", programmeType=kind, playlist=main)
+        if programmes:
+            station.update(defaultLabel=label, options=programmes)
+        result.append(station)
     return result
 
 
